@@ -2,7 +2,7 @@ import random
 import re
 import sqlite3
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Tuple, Dict, Set
 
@@ -145,7 +145,7 @@ def record_attempt(correct: int, total: int) -> None:
     cur.execute("""
         INSERT INTO attempts (timestamp, correct, total, percentage)
         VALUES (?,?,?,?)
-    """, (datetime.utcnow().isoformat(), correct, total, pct))
+    """, (datetime.now(timezone.utc).date().isoformat(), correct, total, pct))
     conn.commit()
     conn.close()
 
@@ -157,7 +157,7 @@ def add_wrong_answer(question_id: int) -> None:
     cur.execute("""
         INSERT INTO wrong_answers (question_id, timestamp)
         VALUES (?, ?)
-    """, (question_id, datetime.utcnow().isoformat()))
+    """, (question_id, datetime.now(timezone.utc).date().isoformat()))
     conn.commit()
     conn.close()
 
@@ -276,7 +276,7 @@ def week_range(option_num: int) -> Tuple[datetime, datetime]:
 
     option_num: 1 – current week (last 7 days), 2 – previous week, etc.
     """
-    today = datetime.utcnow().date()
+    today = datetime.now(timezone.utc).date()
     # End of the week is today
     end_date = today
     # Start is 7 days ago
