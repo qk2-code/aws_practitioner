@@ -295,11 +295,15 @@ def show_stats() -> None:
         "2 weeks ago",
         "3 weeks ago",
     ]
+
     print("\n[bold]Select a week to view statistics:[/bold]")
     for idx, opt in enumerate(options, 1):
         print(f"  {idx}. {opt}")
+
     try:
-        sel = IntPrompt.ask("Enter choice:", choices=[str(i) for i in range(1, 5)])
+        sel = IntPrompt.ask(
+            "Enter choice:", choices=[str(i) for i in range(1, 5)]
+        )
         week_start, week_end = week_range(sel)
     except Exception:
         print("[red]Invalid selection. Returning to main menu.[/red]")
@@ -307,12 +311,15 @@ def show_stats() -> None:
 
     conn = get_db_conn()
     cur = conn.cursor()
-    cur.execute("""
+    cur.execute(
+        """
         SELECT correct, total, percentage, timestamp
         FROM attempts
         WHERE timestamp BETWEEN ? AND ?
         ORDER BY timestamp ASC
-    """, (week_start.isoformat(), week_end.isoformat()))
+        """,
+        (week_start.isoformat(), week_end.isoformat()),
+    )
     rows = cur.fetchall()
     conn.close()
 
@@ -321,22 +328,39 @@ def show_stats() -> None:
         return
 
     attempts = len(rows)
-    avg_pct = sum(r["percentage"] for r in rows) / attempts
-    best = max(rows, key=lambda r: r["percentage"])
-    worst = min(rows, key=lambda r: r["percentage"])
+
+    # --- NEW AGGREGATION LOGIC ---------------------------------------------
+    # Sum the raw counts across all attempts in the period
+    total_correct = sum(r["correct"] for r in rows)
+    total_total   = sum(r["total"]   for r in rows)
+
+    # Compute a single overall percentage from the aggregated totals
+    overall_pct = (
+        (total_correct / total_total * 100) if total_total > 0 else 0.0
+    )
+    # ------------------------------------------------------------------------
 
     print("\n[bold underline]Statistics[/bold underline]")
     print(f"Period: {week_start.date()} – {week_end.date()}")
-    print(f"Number of attempts: [bold]{attempts}[/bold]")
-    print(f"Average score: [bold]{avg_pct:.2f}%[/bold]")
-    print(f"Best attempt: {best['percentage']:.2f}% ({best['timestamp']})")
-    print(f"Worst attempt: {worst['percentage']:.2f}% ({worst['timestamp']})")
+    print(f"Number of correctly answered questions: [bold]{total_correct}[/bold]")
+    print(f"Number of answered questions overall: [bold]{total_total}[/bold]")
+    print(f"Overall score: [bold]{overall_pct:.2f}%[/bold]")
     print("\n[bold]Attempts detail:[/bold]")
+
     table = Table(show_header=True, header_style="bold magenta")
     table.add_column("Timestamp")
+    table.add_column("Correct")
+    table.add_column("Total")
     table.add_column("Score")
-    for row in rows:
-        table.add_row(row["timestamp"], f"{row['percentage']:.2f}%")
+
+    for r in rows:
+        table.add_row(
+            r["timestamp"],
+            str(r["correct"]),
+            str(r["total"]),
+            f"{r['percentage']:.2f}%",
+        )
+
     console = Console()
     console.print(table)
 
